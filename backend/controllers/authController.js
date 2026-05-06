@@ -55,11 +55,20 @@ const setAuthCookies = (res, accessToken, refreshToken) => {
 
 const createProfile = async (client, userId, role) => {
   if (role === 'farmer') {
-    await client.query('INSERT INTO farmer_profiles (user_id) VALUES ($1)', [userId]);
+    await client.query(
+      'INSERT INTO farmer_profiles (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING',
+      [userId]
+    );
   } else if (role === 'vendor') {
-    await client.query('INSERT INTO vendor_profiles (user_id) VALUES ($1)', [userId]);
+    await client.query(
+      'INSERT INTO vendor_profiles (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING',
+      [userId]
+    );
   } else if (role === 'buyer') {
-    await client.query('INSERT INTO buyer_profiles (user_id) VALUES ($1)', [userId]);
+    await client.query(
+      'INSERT INTO buyer_profiles (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING',
+      [userId]
+    );
   }
 };
 
@@ -193,7 +202,7 @@ exports.adminLogin = async (req, res) => {
 };
 
 // ──────────────────────────────────────────────
-// LOGIN (Updated to remove Role check from req)
+// LOGIN
 // ──────────────────────────────────────────────
 
 exports.login = async (req, res) => {
@@ -223,8 +232,6 @@ exports.login = async (req, res) => {
     }
 
     const user = userResult.rows[0];
-
-    // Role check is removed here because we take the role from the DB result above
 
     if (user.account_status === 'blocked') {
       return res.status(403).json({
@@ -494,16 +501,16 @@ exports.resetPassword = async (req, res) => {
 exports.getMe = async (req, res) => {
   try {
     const result = await query(
-      `SELECT u.id, u.full_name, u.email, u.phone_number, u.role, u.auth_provider,
-               u.is_email_verified, u.created_at,
-               fp.farm_name, fp.location AS farm_location, fp.avg_rating AS farmer_rating,
-               vp.business_name, vp.avg_rating AS vendor_rating,
-               bp.delivery_address, bp.saved_farmers_count
-        FROM users u
-        LEFT JOIN farmer_profiles fp ON fp.user_id = u.id
-        LEFT JOIN vendor_profiles vp ON vp.user_id = u.id
-        LEFT JOIN buyer_profiles bp ON bp.user_id = u.id
-        WHERE u.id = $1`,
+      `SELECT u.id, u.full_name, u.email, u.phone_number, u.barangay, u.role, u.auth_provider,
+              u.is_email_verified, u.created_at,
+              fp.farm_name,
+              vp.business_name,
+              bp.saved_farmers_count
+       FROM users u
+       LEFT JOIN farmer_profiles fp ON fp.user_id = u.id
+       LEFT JOIN vendor_profiles  vp ON vp.user_id = u.id
+       LEFT JOIN buyer_profiles   bp ON bp.user_id = u.id
+       WHERE u.id = $1`,
       [req.user.id]
     );
 
